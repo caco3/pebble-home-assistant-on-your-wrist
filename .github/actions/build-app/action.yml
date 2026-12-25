@@ -17,7 +17,8 @@ runs:
         uv tool install --python 3.13 pebble-tool==5.5.1
         export PATH="$(uv tool dir --bin):$PATH"
         echo "$(uv tool dir --bin)" >> "$GITHUB_PATH"
-        yes | pebble sdk install 4.44
+        # Accepts the licence. A pipe from yes would fail the step under pipefail.
+        pebble sdk install 4.44 < <(yes)
 
     - name: Build
       shell: bash
