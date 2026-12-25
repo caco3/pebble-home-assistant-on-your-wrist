@@ -148,7 +148,7 @@ Settings.onOpenConfig = function(e) {
   if (listener) {
     e = {
       originalEvent: e,
-      options: state.options,
+      options: util2.copy(state.options),
       url: listener.params.url,
     };
     var result;
@@ -159,7 +159,7 @@ Settings.onOpenConfig = function(e) {
       }
     }
     url = typeof result === 'string' ? result : listener.params.url;
-    options = state.options;
+    options = e.options;
   } else {
     url = Settings.settingsUrl;
     options = Settings.getBaseOptions();

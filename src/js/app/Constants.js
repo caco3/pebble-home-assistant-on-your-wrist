@@ -7,7 +7,7 @@ const Constants = {
     // App versioning
     appVersion: '1.2', // Also update on the html page itself!
     confVersion: '1.2',
-    configPageUrl: 'https://caco3.github.io/pebble-home-assistant-on-your-wrist/config/v1.2.html',
+    configPageUrl: 'https://caco3.github.io/pebble-home-assistant-on-your-wrist/config/v1.3.html',
 
     // Debug settings
     debugMode: true,

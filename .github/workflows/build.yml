@@ -26,8 +26,8 @@ jobs:
           calculatedSha=$(git rev-parse --short ${{ github.sha }})
           echo "COMMIT_SHORT_SHA=$calculatedSha" >> $GITHUB_ENV
 
-      - name: Build with Docker
-        run: make docker-build
+      - name: Build the app
+        uses: ./.github/actions/build-app
 
       - name: Rename app
         run: cp build/pebble.pbw pebble-home-assistant-on-your-wrist-g${{ env.COMMIT_SHORT_SHA }}.pbw

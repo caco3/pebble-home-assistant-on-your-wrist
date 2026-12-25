@@ -1,0 +1,29 @@
+name: Build Pebble app
+description: Installs the Pebble SDK and builds build/pebble.pbw
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+
+    - uses: astral-sh/setup-uv@v7
+
+    # The bundled settings page (configPage) needs SDK 4.44 and pebble-tool 5.1 or later
+    - name: Install Pebble tool and SDK
+      shell: bash
+      run: |
+        uv tool install --python 3.13 pebble-tool==5.5.1
+        export PATH="$(uv tool dir --bin):$PATH"
+        echo "$(uv tool dir --bin)" >> "$GITHUB_PATH"
+        yes | pebble sdk install 4.44
+
+    - name: Build
+      shell: bash
+      run: |
+        pebble build
+        # The pbw is named after the checkout folder; releases ship it as pebble.pbw
+        mv build/*.pbw build/pebble.pbw
+        # Without the settings page the phone app has nothing to show
+        unzip -l build/pebble.pbw | grep config-page.html

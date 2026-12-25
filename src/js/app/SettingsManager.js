@@ -6,6 +6,7 @@ var Feature = require('platform/feature');
 var AppState = require('app/AppState');
 var Constants = require('app/Constants');
 var helpers = require('app/helpers');
+var EntityService = require('app/EntityService');
 
 var SettingsManager = {
     /**
@@ -14,6 +15,9 @@ var SettingsManager = {
     load: function() {
         var appState = AppState.getInstance();
         var log = helpers.log_message;
+
+        // Earlier versions could leave the entity list behind in the stored settings
+        delete Settings.option().all_entities;
 
         // Core settings
         appState.ha_url = Settings.option('ha_url');
@@ -189,20 +193,7 @@ var SettingsManager = {
             log('opened configurable');
             var appState = AppState.getInstance();
             if (appState.all_entities && appState.all_entities.length) {
-                var ignoreSet = {};
-                var ignoreList = appState.ignore_domains || [];
-                for (var i = 0; i < ignoreList.length; i++) {
-                    ignoreSet[ignoreList[i]] = true;
-                }
-                var filtered = [];
-                for (var j = 0; j < appState.all_entities.length; j++) {
-                    var ent = appState.all_entities[j];
-                    var domain = (ent.e || '').split('.')[0];
-                    if (!ignoreSet[domain]) {
-                        filtered.push(ent);
-                    }
-                }
-                e.options.all_entities = filtered;
+                e.options.all_entities = EntityService.withoutIgnored(appState.all_entities);
             }
         },
         function(e) {
