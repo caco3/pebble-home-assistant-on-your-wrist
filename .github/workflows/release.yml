@@ -26,5 +26,7 @@ jobs:
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
+          # Hand-written notes for this tag (if present) go above the generated list
+          body_path: release-notes/${{ github.ref_name }}.md
           generate_release_notes: true
           files: build/*.pbw
