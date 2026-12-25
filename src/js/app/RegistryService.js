@@ -6,6 +6,20 @@ var helpers = require('app/helpers');
 
 var RegistryService = {
     /**
+     * Keep only what the app reads from an entity registry entry. The full registry
+     * is the largest part of the startup cache.
+     * @param {Object} entry - Entry from config/entity_registry/list
+     * @returns {Object} The reduced entry
+     */
+    slimEntity: function(entry) {
+        var slim = { entity_id: entry.entity_id };
+        if (entry.area_id) slim.area_id = entry.area_id;
+        if (entry.device_id) slim.device_id = entry.device_id;
+        if (entry.labels && entry.labels.length) slim.labels = entry.labels;
+        return slim;
+    },
+
+    /**
      * Get list of entities that belong to a specific area
      * @param {string|null} area_id - The area ID, or null to get entities without an area
      * @returns {Object|boolean} Object mapping entity_id to entity, or false if registries not loaded

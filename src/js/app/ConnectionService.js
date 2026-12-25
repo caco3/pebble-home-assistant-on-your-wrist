@@ -88,6 +88,7 @@ var ConnectionService = {
         appState.preferred_pipeline = null;
         appState.selected_pipeline = null;
         appState.ha_connected = false;
+        appState.ready = false;
 
         // Show loading card
         this.loadingCard.show();
@@ -145,11 +146,14 @@ var ConnectionService = {
         });
 
         appState.haws.on('error', function(evt) {
+            // The card may be hidden behind the early favorites
+            self.loadingCard.show();
             self.loadingCard.subtitle('Error');
             self.loadingCard.body('Press BACK to exit');
         });
 
         appState.haws.on('auth_invalid', function(evt) {
+            self.loadingCard.show();
             self.loadingCard.title('Auth Failure');
             self.loadingCard.subtitle(evt.detail.message || 'Unknown error');
             self.loadingCard.body('Press BACK to exit');
