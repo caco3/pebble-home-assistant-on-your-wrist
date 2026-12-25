@@ -109,7 +109,6 @@ helpers.log_message('AccountToken: ' + accountToken);
 
 // === Settings Config Handler ===
 SettingsManager.initConfigHandler({
-    configPageUrl: Constants.configPageUrl,
     onSettingsChanged: function() {
         ConnectionService.restart();
     }

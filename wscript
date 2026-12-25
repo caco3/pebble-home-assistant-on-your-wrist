@@ -57,10 +57,10 @@ def build(ctx):
 
 def generate_config_page(ctx):
     """Inline the settings page's local files: a pbw can only bundle a single page."""
-    source = ctx.path.find_node('config')
+    source = os.path.join(ctx.path.abspath(), 'settings-page')
 
     def read(name, mode='r'):
-        with open(source.find_node(name).abspath(), mode) as f:
+        with open(os.path.join(source, name), mode) as f:
             return f.read()
 
     def inline_script(match):
@@ -76,7 +76,7 @@ def generate_config_page(ctx):
     except (OSError, subprocess.CalledProcessError):
         git_hash = 'unknown'
 
-    page = read('v1.3.html').replace('{{GIT_HASH}}', git_hash)
+    page = read('index.html').replace('{{GIT_HASH}}', git_hash)
     page = re.sub(r'<script src="(?!https?:)([^"]+)"></script>', inline_script, page)
     page = re.sub(r'src="(?!https?:|data:)([^"]+\.png)"', inline_image, page)
     with open(os.path.join(ctx.path.abspath(), 'config-page.html'), 'w') as f:

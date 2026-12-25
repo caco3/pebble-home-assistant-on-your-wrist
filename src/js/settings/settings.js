@@ -3,7 +3,6 @@ var myutil = require('lib/myutil');
 var safe = require('lib/safe');
 var ajax = require('lib/ajax');
 var appinfo = require('appinfo');
-var LZString = require('vendor/lz-string');
 
 var Settings = module.exports;
 
@@ -124,54 +123,22 @@ Settings.option = makeDataAccessor('options');
 
 Settings.data = makeDataAccessor('data');
 
-Settings.config = function(opt, open, close) {
+Settings.config = function(opt, close) {
   if (typeof opt === 'string') {
     opt = { url: opt };
   }
-  opt.url = toHttpUrl(opt.url);
-  if (close === undefined) {
-    close = open;
-    open = util2.noop;
-  }
-  var listener = {
+  state.listeners.push({
     params: opt,
-    open: open,
     close: close,
-  };
-  state.listeners.push(listener);
+  });
 };
 
+// Only called by phone apps which can't open the bundled settings page (configPage)
 Settings.onOpenConfig = function(e) {
-  var options;
-  var url;
   var listener = util2.last(state.listeners);
   if (listener) {
-    e = {
-      originalEvent: e,
-      options: util2.copy(state.options),
-      url: listener.params.url,
-    };
-    var result;
-    if (listener.open) {
-      result = listener.open(e);
-      if (result === false) {
-        return;
-      }
-    }
-    url = typeof result === 'string' ? result : listener.params.url;
-    options = e.options;
-  } else {
-    url = Settings.settingsUrl;
-    options = Settings.getBaseOptions();
-    return;
+    Pebble.openURL(listener.params.url);
   }
-  if (listener.params.hash !== false) {
-    var urlOptions = util2.copy(options);
-    delete urlOptions.token;
-    url += '#' + LZString.compressToEncodedURIComponent(JSON.stringify(urlOptions));
-  }
-  console.log('Opening config URL: ' + url);
-  Pebble.openURL(url);
 };
 
 Settings.onCloseConfig = function(e) {
