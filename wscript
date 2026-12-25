@@ -1,6 +1,8 @@
+import base64
 import json
 import os
 import re
+import subprocess
 
 from waflib.Configure import conf
 
@@ -11,19 +13,16 @@ out = 'build'
 def options(ctx):
     ctx.load('pebble_sdk')
 
-    ctx.load('aplite_legacy', tooldir='waftools')
-    ctx.load('configure_appinfo', tooldir='waftools')
     ctx.load('pebble_sdk_version', tooldir='waftools')
 
 
 def configure(ctx):
+    # The SDK checks that configPage exists while configuring
+    generate_config_page(ctx)
+
     ctx.load('pebble_sdk')
 
-    ctx.load('aplite_legacy', tooldir='waftools')
-    ctx.load('configure_appinfo', tooldir='waftools')
     ctx.load('pebble_sdk_version', tooldir='waftools')
-
-    ctx.configure_appinfo([ctx.appinfo_bitmap_to_png])
 
     if ctx.env.TARGET_PLATFORMS:
         for platform in ctx.env.TARGET_PLATFORMS:
@@ -34,6 +33,8 @@ def configure(ctx):
 
 def build(ctx):
     ctx.load('pebble_sdk')
+
+    generate_config_page(ctx)
 
     binaries = []
     js_target = ctx.concat_javascript(js_path='src/js')
@@ -52,6 +53,34 @@ def build(ctx):
         ctx.pbl_bundle(elf=elfs['app_elf'],
                        worker_elf=elfs['worker_elf'] if 'worker_elf' in elfs else None,
                        js=js_target)
+
+
+def generate_config_page(ctx):
+    """Inline the settings page's local files: a pbw can only bundle a single page."""
+    source = os.path.join(ctx.path.abspath(), 'settings-page')
+
+    def read(name, mode='r'):
+        with open(os.path.join(source, name), mode) as f:
+            return f.read()
+
+    def inline_script(match):
+        return '<script>\n' + read(match.group(1)) + '\n</script>'
+
+    def inline_image(match):
+        data = base64.b64encode(read(match.group(1), 'rb')).decode('ascii')
+        return 'src="data:image/png;base64,' + data + '"'
+
+    try:
+        git_hash = subprocess.check_output(['git', 'rev-parse', '--short', 'HEAD'],
+                                           cwd=ctx.path.abspath()).decode().strip()
+    except (OSError, subprocess.CalledProcessError):
+        git_hash = 'unknown'
+
+    page = read('index.html').replace('{{GIT_HASH}}', git_hash)
+    page = re.sub(r'<script src="(?!https?:)([^"]+)"></script>', inline_script, page)
+    page = re.sub(r'src="(?!https?:|data:)([^"]+\.png)"', inline_image, page)
+    with open(os.path.join(ctx.path.abspath(), 'config-page.html'), 'w') as f:
+        f.write(page)
 
 
 @conf
@@ -107,7 +136,7 @@ def concat_javascript(ctx, js_path=None):
         LOADER_TEMPLATE = ("__loader.define({relpath}, {lineno}, " +
                            "function(exports, module, require) {{\n{body}\n}});")
         JSON_TEMPLATE = "module.exports = {body};"
-        APPINFO_PATH = "appinfo.json"
+        APPINFO_NAME = "appinfo.json"
 
         def loader_translate(source, lineno):
             return LOADER_TEMPLATE.format(
@@ -129,7 +158,7 @@ def concat_javascript(ctx, js_path=None):
             return relpath, body
 
         sources = []
-        for node in task.inputs:
+        for node in task.inputs[:-1]:  # the last input is package.json
             relpath = os.path.relpath(node.abspath(), js_path)
             with open(node.abspath(), 'r') as f:
                 body = f.read()
@@ -150,9 +179,12 @@ def concat_javascript(ctx, js_path=None):
                 else:
                     sources.append({'relpath': relpath, 'body': body})
 
-        with open(APPINFO_PATH, 'r') as f:
-            body = JSON_TEMPLATE.format(body=f.read())
-            sources.append({'relpath': APPINFO_PATH, 'body': body})
+        # The JS reads require('appinfo'); build it from package.json
+        with open('package.json', 'r') as f:
+            appinfo = json.load(f)['pebble']
+        appinfo['longName'] = appinfo['displayName']
+        body = JSON_TEMPLATE.format(body=json.dumps(appinfo))
+        sources.append({'relpath': APPINFO_NAME, 'body': body})
 
         sources.append('__loader.require("main");')
 
@@ -169,7 +201,7 @@ def concat_javascript(ctx, js_path=None):
     js_target = ctx.path.make_node('build/src/js/pebble-js-app.js')
 
     ctx(rule=concat_javascript_task,
-        source=js_nodes,
+        source=js_nodes + [ctx.path.find_node('package.json')],
         target=js_target)
 
     return js_target

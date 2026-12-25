@@ -24,6 +24,7 @@ var CacheManager = require('app/CacheManager');
 var StateService = require('app/StateService');
 var ConnectionService = require('app/ConnectionService');
 var EntityService = require('app/EntityService');
+var ConfigMessageService = require('app/ConfigMessageService');
 
 // === Page Imports ===
 var MainMenuPage = require('app/pages/MainMenuPage');
@@ -108,11 +109,13 @@ helpers.log_message('AccountToken: ' + accountToken);
 
 // === Settings Config Handler ===
 SettingsManager.initConfigHandler({
-    configPageUrl: Constants.configPageUrl,
     onSettingsChanged: function() {
         ConnectionService.restart();
     }
 });
+
+// === Messages from the bundled settings page ===
+ConfigMessageService.init();
 
 // === Post-Authentication Handler ===
 function on_auth_ok(evt) {

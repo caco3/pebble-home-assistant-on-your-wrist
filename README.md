@@ -16,9 +16,10 @@ Control your Home Assistant smart home directly from your Pebble smartwatch! Thi
 - **Auto-Close After Action** — Optionally close the app automatically after an entity action (e.g. toggle) is triggered successfully
 
 ### Improvements against [Home Assistant WS](https://github.com/skylord123/pebble-home-assistant-ws)
-- **Easy Favorites Pinning** - Edit the favorites directly on the smart phone
+- **Easy Favorites Pinning** - Edit the favorites directly on the smart phone, picking from all your entities
 - **Favorites Colors** - Assign colors to your favorites for easier handling
-- **Security** - The Home Assistant Token is only stored on the watch (not sent to the remote configuration page for security hardening)
+- **Built-in Settings Page** - The settings page is part of the app and gets its data directly from your phone, not from a website
+- **Security** - The Home Assistant token stays on your phone and is never handed to the settings page
 - **Backup and Restore** - Settings import/export for easy backup and restore
 - **UI enhancements**
 
@@ -67,14 +68,19 @@ If you need any assistance, feel free to join our [Discord Discussion](#join-the
 
 ## Configuration
 
+**You need Pebble mobile app 2.0 or later to change the settings.** Older app versions only show a note asking you to update.
+
+After installing or updating, the Pebble app asks you to approve the app's permissions. Please accept them: without Internet access the app can't reach Home Assistant.
+
 After installation, you'll need to configure the app to connect to your Home Assistant instance:
 
-1. **Open the settings** for the app in the Pebble smartphone app
-2. **Enter your Home Assistant details**:
+1. **Open the settings** for the app in the Pebble smartphone app (the watch must be connected; the watchapp starts automatically)
+2. **Enter your Home Assistant details** (the token field stays empty afterwards: leave it empty to keep the stored token):
    - **URL**: Your Home Assistant URL (e.g., `https://yourhomeassistant.duckdns.org`)
    - **Access Token**: A [Long-Lived Access Token](https://www.home-assistant.io/docs/authentication/) from Home Assistant
    - **Voice Confirmation**: Enable/disable voice command confirmation
    - **Enable Voice**: Turn on/off voice assistant functionality
+3. **Save**. Open the settings again to pick favorites and pinned entities
 
 ### Home Assistant Setup Requirements
 
@@ -123,22 +129,43 @@ This app is built using Pebble.js and is open source. Contributions are welcome!
 
 ### Building From Source
 
-This requires the pebble sdk. Go into the Pebble app on your phone and enable the Developer Connection. Use the "Server IP" in the sample below to install the app over the network to your watch.
+This requires [pebble-tool](https://developer.repebble.com/sdk/) 5.1 or later with SDK 4.44 or later.
 
 ```bash
+# Install the tool and the SDK
+uv tool install --python 3.13 pebble-tool
+pebble sdk install 4.44
+
 # Clone the repository
 git clone https://github.com/caco3/pebble-home-assistant-on-your-wrist.git
-cd pebble-ha-on-your-wrist
-
-# Install dependencies
-npm install
+cd pebble-home-assistant-on-your-wrist
 
 # Build the app
 pebble build
-
-# Install on your Pebble (when connected)
-pebble install --logs --phone 192.168.1.100
 ```
+
+To install it, enable the *Dev Connection* for your watch in the Pebble app on your phone, then either use the cloud connection:
+
+```bash
+pebble login
+pebble install --cloudpebble --logs
+```
+
+or enable the *LAN developer connection* in the app and use the IP address it shows:
+
+```bash
+pebble install --phone 192.168.1.100 --logs
+```
+
+The `make docker-build` and `make docker` targets use an image with an older SDK and don't work for this version.
+
+### Settings Page
+
+The settings page lives in [settings-page/](settings-page/). The build combines it into a single `config-page.html`, which is bundled with the app. It asks the phone code for the settings and entities ([ConfigMessageService.js](src/js/app/ConfigMessageService.js)) and returns them when you press Save. The phone app keeps browser storage disabled on such a page, so it must not use `localStorage`.
+
+### Obsolete: GitHub Pages Settings Page
+
+Up to version 1.3, the settings page was a website hosted on GitHub Pages, from the [config/](config/) folder. **It is obsolete and no longer developed.** The folder is kept only because installations of those older versions still load it: don't delete or change it.
 
 ## Motivation
 

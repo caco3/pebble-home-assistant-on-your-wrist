@@ -8,6 +8,30 @@ var helpers = require('app/helpers');
 
 var EntityService = {
     /**
+     * Reduce states to what the settings page's entity picker needs
+     * @param {Array} states - Entity states from Home Assistant
+     * @returns {Array} Items of the form {e: entity_id, n: friendly name}
+     */
+    toPickerList: function(states) {
+        return states.map(function(entity) {
+            var name = entity.attributes && entity.attributes.friendly_name;
+            var item = { e: entity.entity_id };
+            if (name && name !== entity.entity_id) item.n = name;
+            return item;
+        });
+    },
+
+    /**
+     * Drop entities of ignored domains from a picker list
+     */
+    withoutIgnored: function(list) {
+        var ignored = AppState.getInstance().ignore_domains || [];
+        return list.filter(function(item) {
+            return ignored.indexOf(item.e.split('.')[0]) === -1;
+        });
+    },
+
+    /**
      * Get the display title for an entity
      * @param {Object} entity - The entity object
      * @returns {string} The friendly name or entity_id

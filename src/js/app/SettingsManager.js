@@ -6,6 +6,15 @@ var Feature = require('platform/feature');
 var AppState = require('app/AppState');
 var Constants = require('app/Constants');
 var helpers = require('app/helpers');
+var EntityService = require('app/EntityService');
+
+// The settings page needs Pebble app 2.0 or later
+var UPDATE_APP_PAGE = 'data:text/html;charset=utf-8,' + encodeURIComponent(
+    '<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
+    '<body style="font-family: sans-serif; text-align: center; padding: 2em 1em">' +
+    '<h2>Please update the Pebble app</h2>' +
+    '<p>Version 2.0 or later is needed to change the settings of Home Assistant on your Wrist.</p>' +
+    '<p><a href="pebblejs://close">Close</a></p>');
 
 var SettingsManager = {
     /**
@@ -14,6 +23,9 @@ var SettingsManager = {
     load: function() {
         var appState = AppState.getInstance();
         var log = helpers.log_message;
+
+        // Earlier versions could leave the entity list behind in the stored settings
+        delete Settings.option().all_entities;
 
         // Core settings
         appState.ha_url = Settings.option('ha_url');
@@ -171,54 +183,28 @@ var SettingsManager = {
     },
 
     /**
-     * Initialize the settings config page handler
+     * Handle the closing of the settings page, and tell phone apps which can't
+     * open the bundled one to update
      * @param {Object} options - Configuration options
-     * @param {string} options.configPageUrl - URL of the config page
      * @param {Function} options.onSettingsChanged - Callback when settings change
      */
     initConfigHandler: function(options) {
         var self = this;
         var log = helpers.log_message;
 
-        log('Config URL: ' + options.configPageUrl);
-
         Settings.config({
-            url: options.configPageUrl
-        },
-        function(e) {
-            log('opened configurable');
-            var appState = AppState.getInstance();
-            if (appState.all_entities && appState.all_entities.length) {
-                var ignoreSet = {};
-                var ignoreList = appState.ignore_domains || [];
-                for (var i = 0; i < ignoreList.length; i++) {
-                    ignoreSet[ignoreList[i]] = true;
-                }
-                var filtered = [];
-                for (var j = 0; j < appState.all_entities.length; j++) {
-                    var ent = appState.all_entities[j];
-                    var domain = (ent.e || '').split('.')[0];
-                    if (!ignoreSet[domain]) {
-                        filtered.push(ent);
-                    }
-                }
-                e.options.all_entities = filtered;
-            }
+            url: UPDATE_APP_PAGE
         },
         function(e) {
             log('closed configurable');
+            // Closed without saving, like the update warning
+            if (e.failed) return;
+
             log('returned_settings: ' + JSON.stringify(e.options));
-            if (e.options) {
-                delete e.options.all_entities;
-                if (!e.options.token) {
-                    e.options.token = Settings.option('token');
-                }
+            if (!e.options.token) {
+                e.options.token = Settings.option('token');
             }
             Settings.option(e.options);
-
-            if (e.failed) {
-                log(e.response);
-            }
 
             // Reload settings
             self.load();
