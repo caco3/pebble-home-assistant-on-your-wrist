@@ -49,8 +49,11 @@ The donations go to [skylord123](https://github.com/skylord123) who did the main
 
 ## Installation
 
-#### Rebble App Store
-You can find our app in the app store under [Home Assistant on your Wrist](https://apps.rebble.io/en_US/application/68dea5734be9cb0009429595)
+#### App Stores
+You can find *Home Assistant on your Wrist* in both app stores:
+
+- [Repebble App Store](https://apps.repebble.com/9a8d925ad40f4d6e9d436726)
+- [Rebble App Store](https://apps.rebble.io/en_US/application/6a7f8941a2b290000a2e69e8)
 
 #### Sideload
 
@@ -162,6 +165,30 @@ The `make docker-build` and `make docker` targets use an image with an older SDK
 ### Settings Page
 
 The settings page lives in [settings-page/](settings-page/). The build combines it into a single `config-page.html`, which is bundled with the app. It asks the phone code for the settings and entities ([ConfigMessageService.js](src/js/app/ConfigMessageService.js)) and returns them when you press Save. The phone app keeps browser storage disabled on such a page, so it must not use `localStorage`.
+
+### Releasing
+
+1. Set the new version in `package.json` (`version`) and in [Constants.js](src/js/app/Constants.js) (`appVersion`).
+2. Write the release notes in `release-notes/v<version>.md`, for example `release-notes/v1.5.md`.
+3. Merge into `master`, then tag it and push the tag. The tag name must match the notes file:
+   ```bash
+   git tag v1.5
+   git push origin v1.5
+   ```
+   GitHub builds the app and creates the [release](https://github.com/caco3/pebble-home-assistant-on-your-wrist/releases) with `pebble.pbw`.
+4. Download `pebble.pbw` from that release and publish it to both stores.
+
+#### Repebble App Store
+
+Open the [Developer Dashboard](https://developer.repebble.com/dashboard), open the app and click **New Release**. Upload `pebble.pbw`, add the release notes and click **Create Release** with **Publish immediately** checked.
+
+See the [publishing guide](https://developer.repebble.com/guides/appstore-publishing/publishing-an-app/), which also describes `pebble publish` as an alternative.
+
+#### Rebble App Store
+
+Open the [Rebble Developer Portal](https://dev-portal.rebble.io), select the app, click **New Release** and upload `pebble.pbw` with the release notes.
+
+In both stores, keep the listing's description up to date: changing the settings needs Pebble mobile app 2.0 or later.
 
 ### Obsolete: GitHub Pages Settings Page
 
