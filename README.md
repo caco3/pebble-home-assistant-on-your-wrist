@@ -176,19 +176,46 @@ The settings page lives in [settings-page/](settings-page/). The build combines 
    git push origin v1.5
    ```
    GitHub builds the app and creates the [release](https://github.com/caco3/pebble-home-assistant-on-your-wrist/releases) with `pebble.pbw`.
-4. Download `pebble.pbw` from that release and publish it to both stores.
+4. Publish to both stores by hand, as described below.
+
+#### Get the file to upload
+
+Download `pebble.pbw` from the [GitHub release](https://github.com/caco3/pebble-home-assistant-on-your-wrist/releases) of the new version. Upload this file to both stores, so that everyone gets the same build.
+
+Both stores need a version number that has not been used before. The release notes are the text in `release-notes/v<version>.md`.
 
 #### Repebble App Store
 
-Open the [Developer Dashboard](https://developer.repebble.com/dashboard), open the app and click **New Release**. Upload `pebble.pbw`, add the release notes and click **Create Release** with **Publish immediately** checked.
+1. Sign in to the [Developer Dashboard](https://developer.repebble.com/dashboard) and open the app.
+2. Click **New Release**.
+3. Upload `pebble.pbw` and paste the release notes.
+4. Leave **Publish immediately** checked (uncheck it to keep the release as a draft).
+5. Click **Create Release**.
+6. Check the version on the [store page](https://apps.repebble.com/9a8d925ad40f4d6e9d436726).
 
-See the [publishing guide](https://developer.repebble.com/guides/appstore-publishing/publishing-an-app/), which also describes `pebble publish` as an alternative.
+There is no review. See the [publishing guide](https://developer.repebble.com/guides/appstore-publishing/publishing-an-app/) for more.
+
+Instead of the dashboard, you can upload from the command line. Run this in the repository, checked out at the release tag, with the downloaded `pebble.pbw` in it:
+
+```bash
+pebble login
+pebble publish --pbw pebble.pbw --is-published --release-notes "$(cat release-notes/v<version>.md)"
+```
+
+When asked for screenshots, choose **Do not upload new screenshots** to keep the existing ones.
 
 #### Rebble App Store
 
-Open the [Rebble Developer Portal](https://dev-portal.rebble.io), select the app, click **New Release** and upload `pebble.pbw` with the release notes.
+1. Sign in to the [Rebble Developer Portal](https://dev-portal.rebble.io) and select the app.
+2. Click **New Release**.
+3. Paste the release notes into **Release Notes**.
+4. Add `pebble.pbw` under **App Binary**.
+5. Click **Publish release to Store**.
+6. Check the version on the [store page](https://apps.rebble.io/en_US/application/6a7f8941a2b290000a2e69e8).
 
-In both stores, keep the listing's description up to date: changing the settings needs Pebble mobile app 2.0 or later.
+#### Store listings
+
+A new release does not change the listing. Edit the description in each store when needed (Rebble: **Edit Store Listing**), and keep the requirement in it: changing the settings needs Pebble mobile app 2.0 or later.
 
 ### Obsolete: GitHub Pages Settings Page
 
