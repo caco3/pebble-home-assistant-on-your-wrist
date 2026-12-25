@@ -21,7 +21,11 @@ class FavoritesPage extends BasePage {
     this._titleHeight = 30;
   }
 
-  show() {
+  /**
+   * @param {Object} [options]
+   * @param {boolean} [options.showMainMenuOnBack] - For when there is no main menu underneath
+   */
+  show(options) {
     var favoriteEntities = this.appState.favoriteEntityStore.all();
     if (!favoriteEntities || !favoriteEntities.length) {
       var noFavoritesCard = new UI.Card({
@@ -41,9 +45,37 @@ class FavoritesPage extends BasePage {
     this.onShow();
     this.menu.show();
     this.menu.buttonConfig({ back: true });
-    this.menu.on('click', 'back', function() {
+    var showMainMenuOnBack = options && options.showMainMenuOnBack;
+    this.menu.on('click', 'back', function back() {
+        if (showMainMenuOnBack) {
+          // The main menu needs the data too
+          if (self._defer(back)) return;
+          MainMenuPage.showMainMenu();
+        }
         self.menu.hide();
     });
+  }
+
+  /**
+   * Keep a button press for later if the app is not ready yet
+   * @returns {boolean} True if the action was deferred
+   */
+  _defer(action) {
+    if (this.appState.ready) return false;
+    this._pendingAction = action;
+    this._titleHeader.text('Please wait...');
+    return true;
+  }
+
+  /**
+   * Connected and loaded: subscribe and run what was pressed in the meantime
+   */
+  goLive() {
+    this._titleHeader.text('Home Assistant');
+    this._subscribeFavorites();
+    var action = this._pendingAction;
+    this._pendingAction = null;
+    if (action) action();
   }
 
   createMenu() {
@@ -177,7 +209,7 @@ class FavoritesPage extends BasePage {
     win.add(headerIcon);
 
     var titleHeader = new UI.Text({
-      text: 'Home Assistant',
+      text: this.appState.ready ? 'Home Assistant' : 'Connecting...',
       position: new UI.Vector2(32, -2),
       size: new UI.Vector2(116, this._titleHeight),
       color: 'black',
@@ -185,6 +217,7 @@ class FavoritesPage extends BasePage {
       textAlign: 'left'
     });
     win.add(titleHeader);
+    this._titleHeader = titleHeader;
 
     var time = new UI.TimeText({
       text: '%H:%M',
@@ -199,36 +232,9 @@ class FavoritesPage extends BasePage {
 
 
 
-    this.subscribe(favoriteEntities, function(data) {
-      var ev = data.event || {};
-
-      if (ev.c) {
-        for (var changedId in ev.c) {
-          var patch = ev.c[changedId];
-          var plus = patch['+'] || {};
-          var cur = appState.ha_state_dict[changedId] || { entity_id: changedId, state: '', attributes: {} };
-
-          var mergedAttrs = {};
-          for (var k in cur.attributes) { mergedAttrs[k] = cur.attributes[k]; }
-          if (plus.a) { for (var k in plus.a) { mergedAttrs[k] = plus.a[k]; } }
-
-          var updatedEntity = {
-            entity_id: changedId,
-            state: plus.s !== undefined ? plus.s : cur.state,
-            attributes: mergedAttrs,
-            context: plus.c !== undefined ? plus.c : cur.context,
-            last_changed: plus.lc !== undefined ? new Date(plus.lc * 1000).toISOString() : cur.last_changed
-          };
-          appState.setEntity(changedId, updatedEntity);
-
-          var cIdx = self._entityIndex[changedId];
-          if (cIdx !== undefined) {
-            self._updateEntityRow(cIdx, updatedEntity);
-            self.relativeTimeUpdater.update(changedId, updatedEntity.last_changed);
-          }
-        }
-      }
-    });
+    if (appState.ready) {
+      this._subscribeFavorites();
+    }
 
     for (var j = 0; j < this._rows.length; j++) {
       if (this._rows[j].entity_id) {
@@ -239,6 +245,46 @@ class FavoritesPage extends BasePage {
     this._scrollOffset = Math.max(0, this._selectedIndex - (this._visibleCount - 1)) * 44;
     this._applyScroll(this._scrollOffset, true);
     this._updateSelection();
+  }
+
+  _subscribeFavorites() {
+    var self = this;
+    var appState = this.appState;
+
+    var apply = function(entity) {
+      appState.setEntity(entity.entity_id, entity);
+      var index = self._entityIndex[entity.entity_id];
+      if (index !== undefined) {
+        self._updateEntityRow(index, entity);
+        self.relativeTimeUpdater.update(entity.entity_id, entity.last_changed);
+      }
+    };
+
+    this.subscribe(appState.favoriteEntityStore.all(), function(data) {
+      var ev = data.event || {};
+
+      // Current states, sent right after subscribing
+      for (var addedId in ev.a || {}) {
+        apply(self._convertEntityData(addedId, ev.a[addedId]));
+      }
+
+      for (var changedId in ev.c || {}) {
+        var plus = ev.c[changedId]['+'] || {};
+        var cur = appState.ha_state_dict[changedId] || { entity_id: changedId, state: '', attributes: {} };
+
+        var mergedAttrs = {};
+        for (var k in cur.attributes) { mergedAttrs[k] = cur.attributes[k]; }
+        if (plus.a) { for (var k in plus.a) { mergedAttrs[k] = plus.a[k]; } }
+
+        apply({
+          entity_id: changedId,
+          state: plus.s !== undefined ? plus.s : cur.state,
+          attributes: mergedAttrs,
+          context: plus.c !== undefined ? plus.c : cur.context,
+          last_changed: plus.lc !== undefined ? new Date(plus.lc * 1000).toISOString() : cur.last_changed
+        });
+      }
+    });
   }
 
   _convertEntityData(entity_id, data) {
@@ -458,6 +504,7 @@ class FavoritesPage extends BasePage {
   }
 
   _selectCurrent() {
+    if (this._defer(this._selectCurrent.bind(this))) return;
     var item = this._rows[this._selectedIndex];
     this.menu.emit('select', {
       item: item,
@@ -467,6 +514,7 @@ class FavoritesPage extends BasePage {
   }
 
   _longSelectCurrent() {
+    if (this._defer(this._longSelectCurrent.bind(this))) return;
     var item = this._rows[this._selectedIndex];
     this.menu.emit('longSelect', {
       item: item,
@@ -510,9 +558,10 @@ class FavoritesPage extends BasePage {
 /**
  * Show favorites (convenience function)
  */
-function showFavorites() {
+function showFavorites(options) {
   var page = new FavoritesPage();
-  page.show();
+  page.show(options);
+  return page;
 }
 
 module.exports = FavoritesPage;

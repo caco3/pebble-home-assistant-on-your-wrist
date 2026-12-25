@@ -6,6 +6,7 @@ var AppState = require('app/AppState');
 var Constants = require('app/Constants');
 var helpers = require('app/helpers');
 var EntityService = require('app/EntityService');
+var FavoritesSnapshot = require('app/FavoritesSnapshot');
 
 var CacheManager = {
     /**
@@ -46,6 +47,8 @@ var CacheManager = {
                     preferred_pipeline: appState.preferred_pipeline
                 }));
             }
+
+            FavoritesSnapshot.save();
 
             // Save timestamp
             localStorage.setItem(CACHE_KEYS.TIMESTAMP, Date.now().toString());
@@ -174,6 +177,7 @@ var CacheManager = {
             localStorage.removeItem(CACHE_KEYS.LABELS);
             localStorage.removeItem(CACHE_KEYS.PIPELINES);
             localStorage.removeItem(CACHE_KEYS.TIMESTAMP);
+            FavoritesSnapshot.clear();
             log('Startup cache cleared');
         } catch (e) {
             log('Error clearing startup cache: ' + e);

@@ -67,6 +67,9 @@ class AppState {
         this.favoriteEntityStore = null;
         this.pinnedEntityStore = null;
 
+        // False until data and connection are there, see the early favorites in app.js
+        this.ready = false;
+
         // UI state
         this.saved_windows = null;
         this.is_restarting = false;

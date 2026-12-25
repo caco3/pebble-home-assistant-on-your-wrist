@@ -24,6 +24,8 @@ var CacheManager = require('app/CacheManager');
 var StateService = require('app/StateService');
 var ConnectionService = require('app/ConnectionService');
 var EntityService = require('app/EntityService');
+var RegistryService = require('app/RegistryService');
+var FavoritesSnapshot = require('app/FavoritesSnapshot');
 var ConfigMessageService = require('app/ConfigMessageService');
 
 // === Page Imports ===
@@ -34,6 +36,7 @@ var LabelMenuPage = require('app/pages/LabelMenuPage');
 var EntityListPage = require('app/pages/EntityListPage');
 var ToDoListPage = require('app/pages/ToDoListPage');
 var AssistPage = require('app/pages/AssistPage');
+
 
 // === Initialize AppState ===
 var appState = AppState.getInstance();
@@ -118,6 +121,42 @@ SettingsManager.initConfigHandler({
 // === Messages from the bundled settings page ===
 ConfigMessageService.init();
 
+// === Early favorites ===
+// Set while the favorites are on screen before the app is connected
+var earlyFavorites = null;
+
+/**
+ * For a quick launch into the favorites: draw them from the snapshot, then call done.
+ * Otherwise just call done.
+ */
+function showEarlyFavorites(done, retryCount) {
+    var favorites = appState.favoriteEntityStore.all();
+    var states = appState.quick_launch_behavior === 'favorites' &&
+        appState.ha_url && appState.ha_password &&
+        favorites && favorites.length && FavoritesSnapshot.load();
+    if (!states) {
+        done();
+        return;
+    }
+
+    // The watch reports why the app was started shortly after it starts
+    var launchReason = simply.impl.state.launchReason;
+    retryCount = retryCount || 0;
+    if (!launchReason && retryCount < 30) {
+        setTimeout(function() { showEarlyFavorites(done, retryCount + 1); }, 10);
+        return;
+    }
+
+    if (launchReason === 'quickLaunch') {
+        appState.ha_state_dict = states;
+        earlyFavorites = FavoritesPage.showFavorites({
+            showMainMenuOnBack: !appState.quick_launch_exit_on_back
+        });
+        loadingCard.hide();
+    }
+    done();
+}
+
 // === Post-Authentication Handler ===
 function on_auth_ok(evt) {
     var log = helpers.log_message;
@@ -187,7 +226,15 @@ function on_auth_ok(evt) {
     }
 
     function showUIAfterAuth() {
-        if (ConnectionService.getIsRestarting()) {
+        appState.ready = true;
+        if (earlyFavorites && !ConnectionService.getIsRestarting()) {
+            var page = earlyFavorites;
+            earlyFavorites = null;
+            ConnectionService.clearReconnectState();
+            loadingCard.hide();
+            page.goLive();
+        } else if (ConnectionService.getIsRestarting()) {
+            earlyFavorites = null;
             log('Skipping quick launch - app is restarting');
             ConnectionService.setIsRestarting(false);
             ConnectionService.clearReconnectState();
@@ -290,7 +337,7 @@ function on_auth_ok(evt) {
         if (data.result) {
             for (var i = 0; i < data.result.length; i++) {
                 var entity = data.result[i];
-                appState.entity_registry_cache[entity.entity_id] = entity;
+                appState.entity_registry_cache[entity.entity_id] = RegistryService.slimEntity(entity);
             }
         }
         loaded.entities = true;
@@ -324,4 +371,6 @@ ConnectionService.init({
 // === Start App ===
 SettingsManager.load();
 loadingCard.show();
-ConnectionService.connect();
+showEarlyFavorites(function() {
+    ConnectionService.connect();
+});
